@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QUEST LOG // Retro 8-Bit RPG To-Do List</title>
+<style>
+  @font-face {
+    font-family: 'RetroPixel';
+    src: local('Press Start 2P'), local('Courier New'), local('Lucida Console'), local('Consolas');
+  }
+
+  :root {
+    --bg-dungeon: #181425;
+    --bg-panel: #262b44;
+    --bg-card: #3a4466;
+    --bg-input: #120f1c;
+    --border-light: #8b9bb4;
+    --border-mid: #5a6988;
+    --border-dark: #0e0b16;
+    --gold: #fee761;
+    --gold-shadow: #feae34;
+    --xp-green: #63c74d;
+    --xp-dark: #265c42;
+    --hp-red: #e43b44;
+    --mana-blue: #0099db;
+    --text-main: #ffffff;
+    --text-muted: #c0cbdc;
+    --easy-color: #63c74d;
+    --med-color: #feae34;
+    --hard-color: #e43b44;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    image-rendering: pixelated;
+  }
+
+  body {
+    background-color: var(--bg-dungeon);
+    background-image:
+      linear-gradient(45deg, #1d182d 25%, transparent 25%),
+      linear-gradient(-45deg, #1d182d 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1d182d 75%),
+      linear-gradient(-45deg, transparent 75%, #1d182d 75%);
+    background-size: 32px 32px;
+    background-position: 0 0, 0 16px, 16px -16px, -16px 0;
+    color: var(--text-main);
+    font-family: 'Press Start 2P', 'Courier New', Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: 16px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .game-container {
+    width: 100%;
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    position: relative;
+  }
+
+  /* Retro RPG Dialog Box Frame */
+  .rpg-box {
+    background-color: var(--bg-panel);
+    border: 4px solid var(--text-main);
+    box-shadow:
+      inset 0 0 0 4px var(--border-dark),
+      0 6px 0 0 var(--border-dark),
+      0 0 0 4px var(--border-dark);
+    padding: 16px;
+    position: relative;
+  }
+
+  .rpg-box::before,
+  .rpg-box::after {
+    content: '';
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--gold);
+  }
+  .rpg-box::before { top: 4px; left: 4px; }
+  .rpg-box::after { top: 4px; right: 4px; }
+
+  /* Header Bar */
+  .top-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    border-bottom: 4px solid var(--border-dark);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .game-title {
+    font-size: 16px;
+    color: var(--gold);
+    text-shadow: 3px 3px 0px var(--border-dark);
+    letter-spacing: 1px;
+  }
+
+  .sound-btn {
+    background-color: var(--bg-card);
+    color: var(--text-main);
+    border: 3px solid var(--text-main);
+    box-shadow: 3px 3px 0 var(--border-dark);
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.05s;
+  }
+
+  .sound-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--border-dark);
+  }
+
+  .sound-btn.muted {
+    color: var(--hp-red);
+    border-color: var(--border-mid);
+  }
+
+  /* Hero Status Area */
+  .hero-panel {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 18px;
+    align-items: center;
+  }
+
+  .avatar-stage {
+    width: 110px;
+    height: 110px;
+    background-color: var(--bg-input);
+    border: 4px solid var(--border-light);
+    box-shadow: inset 0 0 0 4px var(--border-dark);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .avatar-stage::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 18px;
+    background: #2c2137;
+    border-top: 3px solid #4a395c;
+  }
+
+  #hero-svg {
+    width: 76px;
+    height: 76px;
+    z-index: 2;
+    transform-origin: bottom center;
+  }
+
+  /* Hero Animations */
+  @keyframes idleBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+  }
+
+  @keyframes heroAttackJump {
+    0% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(-22px) rotate(-8deg) scale(1.1); }
+    60% { transform: translateY(-10px) rotate(12deg) scale(1.15); }
+    85% { transform: translateY(2px) scale(0.95); }
+    100% { transform: translateY(0) rotate(0deg) scale(1); }
+  }
+
+  @keyframes levelUpPulse {
+    0%, 100% { filter: brightness(1) drop-shadow(0 0 0px var(--gold)); }
+    50% { filter: brightness(1.6) drop-shadow(0 0 10px var(--gold)); }
+  }
+
+  .hero-idle {
+    animation: idleBob 1.4s steps(2, end) infinite;
+  }
+
+  .hero-attack {
+    animation: heroAttackJump 0.55s ease-out;
+  }
+
+  .hero-levelup {
+    animation: levelUpPulse 0.4s steps(2, end) 5;
+  }
+
+  /* Hero Stats */
+  .hero-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .stat-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hero-name-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lvl-badge {
+    background: var(--hp-red);
+    color: var(--text-main);
+    padding: 4px 8px;
+    border: 2px solid var(--text-main);
+    box-shadow: 2px 2px 0 var(--border-dark);
+    font-size: 11px;
+  }
+
+  .hero-title {
+    color: var(--text-main);
+    font-size: 12px;
+    text-shadow: 2px 2px 0 var(--border-dark);
+  }
+
+  .gold-counter {
+    background: var(--bg-input);
+    border: 3px solid var(--gold-shadow);
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--gold);
+    font-size: 12px;
+    box-shadow: 2px 2px 0 var(--border-dark);
+  }
+
+  .coin-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background: var(--gold);
+    border: 2px solid var(--gold-shadow);
+    box-shadow: inset -2px -2px 0 #d97706;
+  }
+
+  /* XP Bar */
+  .xp-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .xp-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .xp-bar-outer {
+    width: 100%;
+    height: 22px;
+    background-color: var(--bg-input);
+    border: 3px solid var(--text-main);
+    box-shadow: inset 0 3px 0 #000, 3px 3px 0 var(--border-dark);
+    padding: 2px;
+    position: relative;
+  }
+
+  .xp-bar-fill {
+    height: 100%;
+    width: 0%;
+    background-color: var(--xp-green);
+    background-image: linear-gradient(
+      to bottom,
+      #8ce079 0%,
+      #8ce079 30%,
+      #63c74d 30%,
+      #63c74d 75%,
+      #3e8948 75%,
+      #3e8948 100%
+    );
+    transition: width 0.35s steps(8, end);
+  }
+
+  .sub-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 10px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+  }
+
+  .sub-stats span strong {
+    color: var(--gold);
+  }
+
+  /* Quest Form */
+  .section-label {
+    font-size: 12px;
+    color: var(--gold);
+    margin-bottom: 12px;
+    text-shadow: 2px 2px 0 var(--border-dark);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .quest-form {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+  }
+
+  .pixel-input,
+  .pixel-select {
+    background-color: var(--bg-input);
+    color: var(--text-main);
+    border: 3px solid var(--border-light);
+    box-shadow: inset 2px 2px 0 #000, 3px 3px 0 var(--border-dark);
+    padding: 12px;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+
+  .pixel-input:focus,
+  .pixel-select:focus {
+    border-color: var(--gold);
+  }
+
+  .pixel-input::placeholder {
+    color: #5a6988;
+  }
+
+  .pixel-select {
+    cursor: pointer;
+  }
+
+  .add-btn {
+    background-color: var(--xp-green);
+    color: #0e0b16;
+    border: 3px solid var(--text-main);
+    box-shadow: inset -3px -3px 0 #3e8948, 3px 3px 0 var(--border-dark);
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .add-btn:hover {
+    filter: brightness(1.08);
+  }
+
+  .add-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: inset -2px -2px 0 #3e8948, 1px 1px 0 var(--border-dark);
+  }
+
+  /* Quest Board Filters & List */
+  .board-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .tab-btn {
+    background: var(--bg-input);
+    color: var(--text-muted);
+    border: 2px solid var(--border-mid);
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 9px;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: var(--gold);
+    color: var(--border-dark);
+    border-color: var(--text-main);
+  }
+
+  .quest-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .quest-item {
+    background-color: var(--bg-card);
+    border: 3px solid var(--border-light);
+    box-shadow: 4px 4px 0 var(--border-dark);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    transition: transform 0.1s;
+  }
+
+  .quest-item.completed {
+    background-color: #22263a;
+    border-color: #4a556e;
+    opacity: 0.8;
+  }
+
+  .quest-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .quest-check {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    background-color: var(--bg-input);
+    border: 3px solid var(--text-main);
+    box-shadow: 2px 2px 0 var(--border-dark);
+    cursor: pointer;
+    position: relative;
+    display: grid;
+    place-content: center;
+  }
+
+  .quest-check:checked {
+    background-color: var(--xp-green);
+  }
+
+  .quest-check:checked::after {
+    content: '✓';
+    color: var(--border-dark);
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .quest-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .quest-text {
+    font-size: 12px;
+    word-break: break-word;
+    color: var(--text-main);
+  }
+
+  .quest-item.completed .quest-text {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .quest-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 9px;
+  }
+
+  .diff-badge {
+    padding: 3px 6px;
+    border: 2px solid var(--border-dark);
+    color: var(--border-dark);
+    font-weight: bold;
+  }
+
+  .diff-easy { background-color: var(--easy-color); }
+  .diff-medium { background-color: var(--med-color); }
+  .diff-hard { background-color: var(--hard-color); color: #fff; }
+
+  .reward-tag {
+    color: var(--gold);
+  }
+
+  .del-btn {
+    background-color: var(--hp-red);
+    color: var(--text-main);
+    border: 2px solid var(--text-main);
+    box-shadow: 2px 2px 0 var(--border-dark);
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 10px;
+    cursor: pointer;
+  }
+
+  .del-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 28px 12px;
+    color: var(--text-muted);
+    font-size: 11px;
+    border: 3px dashed var(--border-mid);
+    background: rgba(18, 15, 28, 0.5);
+  }
+
+  /* Floating Text Effect (+XP / +Gold) */
+  .floating-reward {
+    position: fixed;
+    pointer-events: none;
+    z-index: 9999;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--xp-green);
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+    animation: floatUpFade 1.15s ease-out forwards;
+    white-space: nowrap;
+  }
+
+  .floating-reward .gold-float {
+    color: var(--gold);
+    display: block;
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  @keyframes floatUpFade {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(0.9);
+    }
+    25% {
+      opacity: 1;
+      transform: translate(-50%, -18px) scale(1.1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -62px) scale(1);
+    }
+  }
+
+  /* LEVEL UP! Banner Overlay */
+  .levelup-banner {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.5);
+    background-color: var(--bg-dungeon);
+    border: 6px solid var(--gold);
+    box-shadow:
+      0 0 0 6px var(--border-dark),
+      0 0 40px rgba(254, 231, 97, 0.65);
+    padding: 24px 32px;
+    text-align: center;
+    z-index: 10000;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  }
+
+  .levelup-banner.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .levelup-title {
+    font-size: 24px;
+    color: var(--gold);
+    text-shadow: 4px 4px 0 var(--hp-red);
+    margin-bottom: 12px;
+    animation: rainbowFlash 0.35s steps(2, end) infinite;
+  }
+
+  .levelup-sub {
+    font-size: 12px;
+    color: var(--text-main);
+  }
+
+  @keyframes rainbowFlash {
+    0% { color: var(--gold); }
+    50% { color: #ffffff; }
+    100% { color: var(--xp-green); }
+  }
+
+  /* Responsive Design */
+  @media (max-width: 640px) {
+    body {
+      padding: 10px;
+      font-size: 11px;
+    }
+
+    .game-title {
+      font-size: 13px;
+    }
+
+    .hero-panel {
+      grid-template-columns: 88px 1fr;
+      gap: 12px;
+    }
+
+    .avatar-stage {
+      width: 88px;
+      height: 88px;
+    }
+
+    #hero-svg {
+      width: 62px;
+      height: 62px;
+    }
+
+    .quest-form {
+      grid-template-columns: 1fr;
+    }
+
+    .levelup-title {
+      font-size: 18px;
+    }
+
+    .levelup-banner {
+      width: 90%;
+      padding: 20px 16px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <!-- HERO STATUS & HEADER -->
+  <section class="rpg-box">
+    <div class="top-header">
+      <div class="game-title">⚔️ QUEST LOG RPG</div>
+      <button id="soundToggleBtn" class="sound-btn" title="Toggle Efek Suara 8-Bit">
+        <span id="soundIcon">🔊</span>
+        <span id="soundText">SFX: ON</span>
+      </button>
+    </div>
+
+    <div class="hero-panel">
+      <!-- Pixel Art Knight Avatar (16x16 grid SVG) -->
+      <div class="avatar-stage" id="avatarStage">
+        <svg id="hero-svg" class="hero-idle" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+          <!-- Plume / Jambul Helm -->
+          <rect x="7" y="0" width="3" height="1" fill="#e43b44"/>
+          <rect x="6" y="1" width="4" height="1" fill="#e43b44"/>
+          <!-- Helmet -->
+          <rect x="5" y="2" width="6" height="1" fill="#c0cbdc"/>
+          <rect x="4" y="3" width="8" height="2" fill="#8b9bb4"/>
+          <rect x="5" y="3" width="6" height="1" fill="#ffffff"/>
+          <!-- Visor & Face -->
+          <rect x="4" y="5" width="8" height="2" fill="#181425"/>
+          <rect x="6" y="5" width="1" height="1" fill="#fee761"/>
+          <rect x="9" y="5" width="1" height="1" fill="#fee761"/>
+          <rect x="5" y="7" width="6" height="1" fill="#8b9bb4"/>
+          <!-- Armor Body -->
+          <rect x="4" y="8" width="8" height="4" fill="#0099db"/>
+          <rect x="5" y="8" width="6" height="3" fill="#2ce8f5"/>
+          <rect x="7" y="9" width="2" height="2" fill="#fee761"/>
+          <!-- Shield (Left) -->
+          <rect x="2" y="8" width="2" height="4" fill="#feae34"/>
+          <rect x="2" y="9" width="1" height="2" fill="#fee761"/>
+          <!-- Sword (Right) -->
+          <rect x="13" y="3" width="1" height="6" fill="#ffffff"/>
+          <rect x="14" y="4" width="1" height="4" fill="#c0cbdc"/>
+          <rect x="12" y="9" width="3" height="1" fill="#fee761"/>
+          <rect x="13" y="10" width="1" height="2" fill="#8a4836"/>
+          <!-- Boots -->
+          <rect x="5" y="12" width="2" height="2" fill="#5a6988"/>
+          <rect x="9" y="12" width="2" height="2" fill="#5a6988"/>
+        </svg>
+      </div>
+
+      <!-- Hero Stats -->
+      <div class="hero-stats">
+        <div class="stat-top-row">
+          <div class="hero-name-badge">
+            <span class="lvl-badge">LVL <span id="heroLevel">1</span></span>
+            <span class="hero-title" id="heroRank">NOVICE KNIGHT</span>
+          </div>
+          <div class="gold-counter" title="Koin Emas Terkumpul">
+            <span class="coin-icon"></span>
+            <span id="goldCount">0</span> G
+          </div>
+        </div>
+
+        <div class="xp-wrapper">
+          <div class="xp-labels">
+            <span>EXP PROGRESS</span>
+            <span><span id="currentXp">0</span> / <span id="maxXp">100</span> XP</span>
+          </div>
+          <div class="xp-bar-outer">
+            <div class="xp-bar-fill" id="xpBarFill"></div>
+          </div>
+        </div>
+
+        <div class="sub-stats">
+          <span>QUEST SELESAI: <strong id="completedTotal">0</strong></span>
+          <span>AKTIF: <strong id="activeTotal">0</strong></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ADD NEW QUEST -->
+  <section class="rpg-box">
+    <div class="section-label">📜 PAPAN MISI BARU</div>
+    <form class="quest-form" id="questForm">
+      <input
+        type="text"
+        id="questInput"
+        class="pixel-input"
+        placeholder="Tulis quest harianmu..."
+        maxlength="90"
+        required
+      />
+      <select id="difficultySelect" class="pixel-select" aria-label="Tingkat Kesulitan">
+        <option value="easy">EASY (+10 XP)</option>
+        <option value="medium" selected>MEDIUM (+25 XP)</option>
+        <option value="hard">HARD (+50 XP)</option>
+      </select>
+      <button type="submit" class="add-btn">+ TERIMA</button>
+    </form>
+  </section>
+
+  <!-- QUEST LIST BOARD -->
+  <section class="rpg-box">
+    <div class="board-header">
+      <div class="section-label" style="margin-bottom:0;">🛡️ DAFTAR QUEST</div>
+      <div class="filter-tabs">
+        <button type="button" class="tab-btn active" data-filter="all">SEMUA</button>
+        <button type="button" class="tab-btn" data-filter="active">AKTIF</button>
+        <button type="button" class="tab-btn" data-filter="completed">SELESAI</button>
+      </div>
+    </div>
+
+    <ul class="quest-list" id="questList"></ul>
+  </section>
+</div>
+
+<!-- LEVEL UP NOTIFICATION -->
+<div class="levelup-banner" id="levelUpBanner">
+  <div class="levelup-title">★ LEVEL UP! ★</div>
+  <div class="levelup-sub" id="levelUpDetail">KAMU MENCAPAI LEVEL 2!</div>
+</div>
+
+<script>
+  // ==========================================
+  // 1. RETRO 8-BIT AUDIO SYNTHESIZER (WEB AUDIO API)
+  // ==========================================
+  class RetroSound {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    playTone(freq, type, duration, startTimeOffset = 0, volume = 0.12) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime + startTimeOffset;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    click() {
+      this.playTone(520, 'square', 0.06, 0, 0.08);
+      this.playTone(780, 'square', 0.06, 0.04, 0.08);
+    }
+
+    deleteSound() {
+      this.playTone(240, 'sawtooth', 0.08, 0, 0.09);
+      this.playTone(150, 'sawtooth', 0.12, 0.06, 0.09);
+    }
+
+    questComplete() {
+      // Classic 8-bit coin / task clear arpeggio
+      const notes = [587.33, 783.99, 987.77, 1174.66]; // D5, G5, B5, D6
+      notes.forEach((n, idx) => {
+        this.playTone(n, 'square', 0.11, idx * 0.065, 0.11);
+      });
+    }
+
+    levelUp() {
+      // Heroic 8-bit level up fanfare
+      const melody = [
+        { f: 523.25, t: 0.00, d: 0.10 }, // C5
+        { f: 659.25, t: 0.10, d: 0.10 }, // E5
+        { f: 783.99, t: 0.20, d: 0.10 }, // G5
+        { f: 1046.50, t: 0.30, d: 0.22 }, // C6
+        { f: 783.99, t: 0.54, d: 0.12 }, // G5
+        { f: 1046.50, t: 0.68, d: 0.38 }  // C6
+      ];
+      melody.forEach(note => {
+        this.playTone(note.f, 'square', note.d, note.t, 0.14);
+        this.playTone(note.f / 2, 'triangle', note.d, note.t, 0.12);
+      });
+    }
+  }
+
+  const sfx = new RetroSound();
+
+  // ==========================================
+  // 2. GAME STATE & CONFIGURATION
+  // ==========================================
+  const STORAGE_KEY = 'quest_log_rpg_save_v1';
+
+  const DIFFICULTIES = {
+    easy: { label: 'EASY', xp: 10, gold: 5, className: 'diff-easy' },
+    medium: { label: 'MEDIUM', xp: 25, gold: 15, className: 'diff-medium' },
+    hard: { label: 'HARD', xp: 50, gold: 35, className: 'diff-hard' }
+  };
+
+  const RANKS = [
+    { minLvl: 1, title: 'NOVICE SQUIRE' },
+    { minLvl: 3, title: 'DUNGEON SCOUT' },
+    { minLvl: 5, title: 'IRON KNIGHT' },
+    { minLvl: 8, title: 'QUEST SLAYER' },
+    { minLvl: 12, title: 'PALADIN HERO' },
+    { minLvl: 18, title: 'GRAND CHAMPION' },
+    { minLvl: 25, title: 'MYTHIC LEGEND' }
+  ];
+
+  let state = {
+    level: 1,
+    xp: 0,
+    gold: 0,
+    totalCompleted: 0,
+    muted: false,
+    filter: 'all',
+    quests: [
+      {
+        id: 'q-default-1',
+        text: 'Selesaikan 1 tugas pertama hari ini',
+        difficulty: 'easy',
+        completed: false
+      },
+      {
+        id: 'q-default-2',
+        text: 'Fokus bekerja atau belajar selama 30 menit',
+        difficulty: 'medium',
+        completed: false
+      },
+      {
+        id: 'q-default-3',
+        text: 'Taklukkan proyek besar tanpa menunda',
+        difficulty: 'hard',
+        completed: false
+      }
+    ]
+  };
+
+  function getMaxXp(level) {
+    return 100 + (level - 1) * 50;
+  }
+
+  function getRankTitle(level) {
+    let currentTitle = RANKS[0].title;
+    for (const r of RANKS) {
+      if (level >= r.minLvl) {
+        currentTitle = r.title;
+      }
+    }
+    return currentTitle;
+  }
+
+  // ==========================================
+  // 3. LOCALSTORAGE PERSISTENCE
+  // ==========================================
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn('Gagal menyimpan ke LocalStorage:', e);
+    }
+  }
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        state = { ...state, ...parsed };
+        sfx.muted = Boolean(state.muted);
+      }
+    } catch (e) {
+      console.warn('Gagal memuat data LocalStorage:', e);
+    }
+  }
+
+  // ==========================================
+  // 4. DOM ELEMENTS & RENDERING
+  // ==========================================
+  const heroLevelEl = document.getElementById('heroLevel');
+  const heroRankEl = document.getElementById('heroRank');
+  const goldCountEl = document.getElementById('goldCount');
+  const currentXpEl = document.getElementById('currentXp');
+  const maxXpEl = document.getElementById('maxXp');
+  const xpBarFillEl = document.getElementById('xpBarFill');
+  const completedTotalEl = document.getElementById('completedTotal');
+  const activeTotalEl = document.getElementById('activeTotal');
+  const heroSvgEl = document.getElementById('hero-svg');
+
+  const questForm = document.getElementById('questForm');
+  const questInput = document.getElementById('questInput');
+  const difficultySelect = document.getElementById('difficultySelect');
+  const questListEl = document.getElementById('questList');
+  const tabBtns = document.querySelectorAll('.tab-btn');
+
+  const soundToggleBtn = document.getElementById('soundToggleBtn');
+  const soundIcon = document.getElementById('soundIcon');
+  const soundText = document.getElementById('soundText');
+
+  const levelUpBanner = document.getElementById('levelUpBanner');
+  const levelUpDetail = document.getElementById('levelUpDetail');
+  let levelUpTimeout = null;
+
+  function updateSoundUI() {
+    if (sfx.muted) {
+      soundToggleBtn.classList.add('muted');
+      soundIcon.textContent = '🔇';
+      soundText.textContent = 'SFX: OFF';
+    } else {
+      soundToggleBtn.classList.remove('muted');
+      soundIcon.textContent = '🔊';
+      soundText.textContent = 'SFX: ON';
+    }
+  }
+
+  function renderHeroStats() {
+    const maxXp = getMaxXp(state.level);
+    const pct = Math.min(100, Math.round((state.xp / maxXp) * 100));
+    const activeCount = state.quests.filter(q => !q.completed).length;
+
+    heroLevelEl.textContent = state.level;
+    heroRankEl.textContent = getRankTitle(state.level);
+    goldCountEl.textContent = state.gold;
+    currentXpEl.textContent = state.xp;
+    maxXpEl.textContent = maxXp;
+    xpBarFillEl.style.width = pct + '%';
+    completedTotalEl.textContent = state.totalCompleted;
+    activeTotalEl.textContent = activeCount;
+  }
+
+  function renderQuests() {
+    questListEl.innerHTML = '';
+
+    const filtered = state.quests.filter(q => {
+      if (state.filter === 'active') return !q.completed;
+      if (state.filter === 'completed') return q.completed;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      const emptyLi = document.createElement('li');
+      emptyLi.className = 'empty-state';
+      emptyLi.textContent =
+        state.filter === 'completed'
+          ? 'Belum ada quest yang diselesaikan.'
+          : 'Papan quest kosong! Tambahkan misi baru di atas.';
+      questListEl.appendChild(emptyLi);
+      return;
+    }
+
+    filtered.forEach(quest => {
+      const diff = DIFFICULTIES[quest.difficulty] || DIFFICULTIES.medium;
+      const li = document.createElement('li');
+      li.className = 'quest-item' + (quest.completed ? ' completed' : '');
+
+      const leftDiv = document.createElement('div');
+      leftDiv.className = 'quest-left';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'quest-check';
+      checkbox.checked = quest.completed;
+      checkbox.setAttribute('aria-label', 'Selesaikan quest');
+      checkbox.addEventListener('change', (e) => toggleQuest(quest.id, e));
+
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'quest-info';
+
+      const textSpan = document.createElement('span');
+      textSpan.className = 'quest-text';
+      textSpan.textContent = quest.text;
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'quest-meta';
+
+      const badge = document.createElement('span');
+      badge.className = `diff-badge ${diff.className}`;
+      badge.textContent = diff.label;
+
+      const rewardSpan = document.createElement('span');
+      rewardSpan.className = 'reward-tag';
+      rewardSpan.textContent = `+${diff.xp} XP | +${diff.gold} G`;
+
+      metaDiv.appendChild(badge);
+      metaDiv.appendChild(rewardSpan);
+
+      infoDiv.appendChild(textSpan);
+      infoDiv.appendChild(metaDiv);
+
+      leftDiv.appendChild(checkbox);
+      leftDiv.appendChild(infoDiv);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'del-btn';
+      delBtn.textContent = 'HAPUS';
+      delBtn.addEventListener('click', () => deleteQuest(quest.id));
+
+      li.appendChild(leftDiv);
+      li.appendChild(delBtn);
+      questListEl.appendChild(li);
+    });
+  }
+
+  // ==========================================
+  // 5. VISUAL EFFECTS & ANIMATIONS
+  // ==========================================
+  function triggerHeroAttack() {
+    heroSvgEl.classList.remove('hero-idle', 'hero-attack');
+    void heroSvgEl.offsetWidth; // trigger reflow
+    heroSvgEl.classList.add('hero-attack');
+
+    setTimeout(() => {
+      heroSvgEl.classList.remove('hero-attack');
+      heroSvgEl.classList.add('hero-idle');
+    }, 580);
+  }
+
+  function spawnFloatingReward(x, y, xpAmount, goldAmount) {
+    const el = document.createElement('div');
+    el.className = 'floating-reward';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.innerHTML = `+${xpAmount} XP<span class="gold-float">+${goldAmount} GOLD</span>`;
+    document.body.appendChild(el);
+
+    setTimeout(() => {
+      el.remove();
+    }, 1150);
+  }
+
+  function triggerLevelUp(newLevel) {
+    sfx.levelUp();
+    heroSvgEl.classList.add('hero-levelup');
+    levelUpDetail.textContent = `KAMU MENCAPAI LEVEL ${newLevel} (${getRankTitle(newLevel)})!`;
+    levelUpBanner.classList.add('show');
+
+    if (levelUpTimeout) clearTimeout(levelUpTimeout);
+    levelUpTimeout = setTimeout(() => {
+      levelUpBanner.classList.remove('show');
+      heroSvgEl.classList.remove('hero-levelup');
+    }, 2600);
+  }
+
+  // ==========================================
+  // 6. QUEST ACTIONS
+  // ==========================================
+  function addQuest(text, difficulty) {
+    const newQuest = {
+      id: 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      text: text.trim(),
+      difficulty: difficulty,
+      completed: false
+    };
+
+    state.quests.unshift(newQuest);
+    sfx.click();
+    saveState();
+    renderHeroStats();
+    renderQuests();
+  }
+
+  function toggleQuest(id, event) {
+    const quest = state.quests.find(q => q.id === id);
+    if (!quest) return;
+
+    const diff = DIFFICULTIES[quest.difficulty] || DIFFICULTIES.medium;
+    quest.completed = !quest.completed;
+
+    if (quest.completed) {
+      // Gain XP & Gold
+      state.xp += diff.xp;
+      state.gold += diff.gold;
+      state.totalCompleted += 1;
+
+      triggerHeroAttack();
+
+      // Calculate floating text coordinates near checkbox
+      const rect = event.target.getBoundingClientRect();
+      spawnFloatingReward(rect.left + rect.width / 2, rect.top - 8, diff.xp, diff.gold);
+
+      // Check Level Up
+      let leveledUp = false;
+      while (state.xp >= getMaxXp(state.level)) {
+        state.xp -= getMaxXp(state.level);
+        state.level += 1;
+        leveledUp = true;
+      }
+
+      if (leveledUp) {
+        triggerLevelUp(state.level);
+      } else {
+        sfx.questComplete();
+      }
+    } else {
+      // Unchecking reverts reward safely
+      state.gold = Math.max(0, state.gold - diff.gold);
+      state.totalCompleted = Math.max(0, state.totalCompleted - 1);
+      state.xp = Math.max(0, state.xp - diff.xp);
+      sfx.click();
+    }
+
+    saveState();
+    renderHeroStats();
+    renderQuests();
+  }
+
+  function deleteQuest(id) {
+    state.quests = state.quests.filter(q => q.id !== id);
+    sfx.deleteSound();
+    saveState();
+    renderHeroStats();
+    renderQuests();
+  }
+
+  // ==========================================
+  // 7. EVENT LISTENERS & INIT
+  // ==========================================
+  questForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = questInput.value.trim();
+    if (!val) return;
+    addQuest(val, difficultySelect.value);
+    questInput.value = '';
+    questInput.focus();
+  });
+
+  soundToggleBtn.addEventListener('click', () => {
+    sfx.muted = !sfx.muted;
+    state.muted = sfx.muted;
+    if (!sfx.muted) {
+      sfx.click();
+    }
+    updateSoundUI();
+    saveState();
+  });
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.filter = btn.dataset.filter;
+      sfx.click();
+      saveState();
+      renderQuests();
+    });
+  });
+
+  // Boot Game
+  loadState();
+  updateSoundUI();
+  tabBtns.forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === state.filter);
+  });
+  renderHeroStats();
+  renderQuests();
+</script>
+</body>
+</html>
